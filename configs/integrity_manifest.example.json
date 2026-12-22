@@ -1,0 +1,11 @@
+{
+  "description": "启动前 SHA256 文件完整性契约模板；构建镜像时请替换为真实 64 位十六进制 SHA256",
+  "files": {
+    "/opt/sglang-pd-ops/configs/prefill.env": "SKIP_PLACEHOLDER",
+    "/opt/sglang-pd-ops/configs/decode.env": "SKIP_PLACEHOLDER"
+  },
+  "required_env": [
+    "ROLE",
+    "SGLANG_HOST_IP"
+  ]
+}

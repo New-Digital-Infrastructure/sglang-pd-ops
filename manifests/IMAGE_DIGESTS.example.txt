@@ -1,0 +1,15 @@
+# ==============================================================================
+# Fail-Closed 镜像摘要（Digest）锁定清单模板
+# 生产环境请复制为 manifests/IMAGE_DIGESTS.txt，并填入构建/拉取后实际输出的 sha256 摘要
+# 格式：<image_ref:tag>    sha256:<64位小写十六进制摘要>
+#
+# 获取方式：
+#   - 推送/拉取自 Registry 的镜像（RepoDigest，兼容 docker / nerdctl）：
+#       docker image inspect --format '{{index .RepoDigests 0}}' <image:tag>
+#   - 本地 docker build 未推送镜像（使用 Image ID）：
+#       docker image inspect --format '{{.Id}}' <image:tag>
+#   - 本地 nerdctl build 镜像（Target Digest）：
+#       nerdctl images --digests --format '{{.Repository}}:{{.Tag}} {{.Digest}}'
+# ==============================================================================
+your-registry/sglang-pd-infer:v1.0.0    sha256:0000000000000000000000000000000000000000000000000000000000000000
+your-registry/sglang-pd-gw:v1.0.0       sha256:1111111111111111111111111111111111111111111111111111111111111111

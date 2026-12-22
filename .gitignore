@@ -1,0 +1,45 @@
+# Local environment & production node configs (never commit real IPs or credentials)
+*.local.env
+configs/node_*.env
+configs/node.*.env
+configs/prefill.env
+configs/decode.env
+configs/prefill.frozen.env
+configs/decode.frozen.env
+configs/integrity_manifest.json
+manifests/IMAGE_DIGESTS.txt
+manifests/SHA256SUMS.manifest
+.env
+
+# Secrets & certificates
+*.pem
+*.key
+*.p12
+*.crt
+*.secret
+
+# Binaries, archives, weights & runtime caches
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.whl
+*.so
+*.so.*
+*.cubin
+*.safetensors
+*.bin
+build/assets/
+logs/
+cache/
+rtccache/
+verify/
+verify_multi_node/
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+._*
+Thumbs.db

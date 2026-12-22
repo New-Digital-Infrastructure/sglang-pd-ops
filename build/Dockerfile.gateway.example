@@ -1,0 +1,34 @@
+# ==============================================================================
+# 独立 SGLang Router PD 分离网关镜像配方（100% 兼容传统 docker build 与离线 nerdctl）
+# 使用方式：
+#   docker build -f build/Dockerfile.gateway.example \
+#     --build-arg BASE_IMAGE=<your-sglang-router-base-image:tag> \
+#     --build-arg RELEASE_VERSION=v1.0.0 \
+#     -t your-registry/sglang-pd-gw:v1.0.0 .
+# ==============================================================================
+ARG BASE_IMAGE=lmsysorg/sglang:latest
+FROM ${BASE_IMAGE}
+
+ARG RELEASE_VERSION="v1.0.0"
+ARG RELEASE_TIMESTAMP_UTC="2026-01-01T00:00:00Z"
+ARG BASE_IMAGE_DIGEST="unknown"
+
+LABEL org.opencontainers.image.title="sglang-pd-gw" \
+      org.opencontainers.image.version="${RELEASE_VERSION}" \
+      org.opencontainers.image.description="Standalone SGLang PD Disaggregation Router (1P1D round_robin / Pool cache_aware)" \
+      com.sglang-pd-ops.base.digest="${BASE_IMAGE_DIGEST}"
+
+RUN mkdir -p /opt/sglang-pd-ops/bin
+COPY build/bin/gw_entrypoint.sh /opt/sglang-pd-ops/bin/gw_entrypoint.sh
+
+RUN set -eu \
+ && chmod 755 /opt/sglang-pd-ops/bin/gw_entrypoint.sh \
+ && RELEASE_VERSION="${RELEASE_VERSION}" \
+    RELEASE_TIMESTAMP_UTC="${RELEASE_TIMESTAMP_UTC}" \
+    BASE_IMAGE_DIGEST="${BASE_IMAGE_DIGEST}" \
+    python3 -B -c 'import json,os; \
+m={"image":"sglang-pd-gw:"+os.environ["RELEASE_VERSION"],"release_version":os.environ["RELEASE_VERSION"],"release_timestamp_utc":os.environ["RELEASE_TIMESTAMP_UTC"],"base_digest":os.environ["BASE_IMAGE_DIGEST"],"supported_modes":{"1p1d":"round_robin + max-concurrent-requests=4096 + disable-retries","pool":"cache_aware (prefill) + round_robin (decode) + max-concurrent-requests=8192 + disable-retries"}}; \
+open("/opt/sglang-pd-ops/BUILD_MANIFEST.json","w",encoding="utf-8").write(json.dumps(m,indent=2,ensure_ascii=False)+"\n")' \
+ && chmod 644 /opt/sglang-pd-ops/BUILD_MANIFEST.json
+
+ENTRYPOINT ["/opt/sglang-pd-ops/bin/gw_entrypoint.sh"]

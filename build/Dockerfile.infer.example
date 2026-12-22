@@ -1,0 +1,48 @@
+# ==============================================================================
+# 参数化 SGLang PD 分离推理镜像固化配方（硬件无关，100% 兼容传统 docker build 与离线 nerdctl）
+# 使用方式：
+#   docker build -f build/Dockerfile.infer.example \
+#     --build-arg BASE_IMAGE=<your-sglang-base-image:tag> \
+#     --build-arg RELEASE_VERSION=v1.0.0 \
+#     -t your-registry/sglang-pd-infer:v1.0.0 .
+# ==============================================================================
+ARG BASE_IMAGE=lmsysorg/sglang:latest
+FROM ${BASE_IMAGE}
+
+ARG RELEASE_VERSION="v1.0.0"
+ARG RELEASE_TIMESTAMP_UTC="2026-01-01T00:00:00Z"
+ARG BASE_IMAGE_DIGEST="unknown"
+
+LABEL org.opencontainers.image.title="sglang-pd-infer" \
+      org.opencontainers.image.version="${RELEASE_VERSION}" \
+      org.opencontainers.image.description="Production-hardened SGLang Prefill/Decode disaggregated serving wrapper image" \
+      com.sglang-pd-ops.base.digest="${BASE_IMAGE_DIGEST}"
+
+RUN mkdir -p /opt/sglang-pd-ops/configs /opt/sglang-pd-ops/bin
+
+# 角色配置模板与统一入口（生产构建时可替换为各自冻结的 prefill.env / decode.env）
+COPY configs/prefill.env.example /opt/sglang-pd-ops/configs/prefill.env
+COPY configs/decode.env.example /opt/sglang-pd-ops/configs/decode.env
+COPY build/bin/self_check.py /opt/sglang-pd-ops/bin/self_check.py
+COPY build/bin/entrypoint.sh /opt/sglang-pd-ops/bin/entrypoint.sh
+
+# 无 Heredoc：构建期自动计算冻结配置文件真实 SHA256 写入 integrity_manifest.json 并立刻执行自检
+RUN set -eu \
+ && chmod 644 /opt/sglang-pd-ops/configs/prefill.env \
+              /opt/sglang-pd-ops/configs/decode.env \
+ && chmod 755 /opt/sglang-pd-ops/bin/self_check.py \
+              /opt/sglang-pd-ops/bin/entrypoint.sh \
+ && RELEASE_VERSION="${RELEASE_VERSION}" \
+    RELEASE_TIMESTAMP_UTC="${RELEASE_TIMESTAMP_UTC}" \
+    BASE_IMAGE_DIGEST="${BASE_IMAGE_DIGEST}" \
+    python3 -B -c 'import hashlib,json,os; \
+targets=["/opt/sglang-pd-ops/configs/prefill.env","/opt/sglang-pd-ops/configs/decode.env","/opt/sglang-pd-ops/bin/self_check.py","/opt/sglang-pd-ops/bin/entrypoint.sh"]; \
+h=lambda p: hashlib.sha256(open(p,"rb").read()).hexdigest(); \
+im={"description":"Build-time pinned SHA256 integrity manifest","files":{p:h(p) for p in targets},"required_env":["ROLE","SGLANG_HOST_IP"]}; \
+open("/opt/sglang-pd-ops/configs/integrity_manifest.json","w",encoding="utf-8").write(json.dumps(im,indent=2,ensure_ascii=False)+"\n"); \
+bm={"image":"sglang-pd-infer:"+os.environ["RELEASE_VERSION"],"release_version":os.environ["RELEASE_VERSION"],"release_timestamp_utc":os.environ["RELEASE_TIMESTAMP_UTC"],"base_digest":os.environ["BASE_IMAGE_DIGEST"],"embedded_files":targets+["/opt/sglang-pd-ops/configs/integrity_manifest.json"]}; \
+open("/opt/sglang-pd-ops/BUILD_MANIFEST.json","w",encoding="utf-8").write(json.dumps(bm,indent=2,ensure_ascii=False)+"\n")' \
+ && chmod 644 /opt/sglang-pd-ops/configs/integrity_manifest.json /opt/sglang-pd-ops/BUILD_MANIFEST.json \
+ && python3 -B /opt/sglang-pd-ops/bin/self_check.py --manifest /opt/sglang-pd-ops/configs/integrity_manifest.json
+
+ENTRYPOINT ["/opt/sglang-pd-ops/bin/entrypoint.sh"]
